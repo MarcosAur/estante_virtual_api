@@ -31,6 +31,7 @@ class BookResource extends JsonResource
             'updated_at' => $this->updated_at?->toISOString(),
             'review' => new ReviewResource($this->whenLoaded('review')),
             'tags' => TagResource::collection($this->whenLoaded('tags')),
+            'reading_logs' => ReadingLogResource::collection($this->whenLoaded('readingLogs')),
         ];
     }
 }

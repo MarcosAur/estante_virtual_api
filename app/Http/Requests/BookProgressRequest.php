@@ -18,6 +18,7 @@ class BookProgressRequest extends FormRequest
             'current_page' => ['required', 'integer', 'min:0'],
             'status' => ['nullable', Rule::in(['want_to_read', 'reading', 'read'])],
             'finished_at' => ['nullable', 'date'],
+            'logged_at' => ['nullable', 'date'],
         ];
     }
 }

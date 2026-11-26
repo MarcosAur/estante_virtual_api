@@ -98,7 +98,7 @@ class BookController extends Controller
 
     public function show(Book $book): BookResource
     {
-        return new BookResource($book->load(['tags', 'review']));
+        return new BookResource($book->load(['tags', 'review', 'readingLogs']));
     }
 
     public function update(BookUpdateRequest $request, Book $book): BookResource
@@ -130,6 +130,7 @@ class BookController extends Controller
 
     public function updateProgress(BookProgressRequest $request, Book $book): BookResource
     {
+        $previousPage = (int) $book->current_page;
         $currentPage = (int) $request->current_page;
         $status = $request->status ?: $book->status;
         $finishedAt = $request->finished_at ?: $book->finished_at;
@@ -152,7 +153,17 @@ class BookController extends Controller
             'started_at' => $book->started_at,
         ]);
 
-        return new BookResource($book->fresh(['tags', 'review']));
+        if ($currentPage !== $previousPage || $book->readingLogs()->count() === 0) {
+            $book->readingLogs()->create([
+                'user_id' => $book->user_id,
+                'previous_page' => $previousPage,
+                'current_page' => $currentPage,
+                'pages_read' => max(0, $currentPage - $previousPage),
+                'logged_at' => $request->logged_at ?: now()->toDateString(),
+            ]);
+        }
+
+        return new BookResource($book->fresh(['tags', 'review', 'readingLogs']));
     }
 
     public function uploadCover(Request $request, Book $book): BookResource

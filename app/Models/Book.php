@@ -46,6 +46,11 @@ class Book extends Model
         return $this->hasOne(Review::class);
     }
 
+    public function readingLogs()
+    {
+        return $this->hasMany(ReadingLog::class)->orderBy('logged_at', 'asc')->orderBy('created_at', 'asc');
+    }
+
     public function tags()
     {
         return $this->belongsToMany(Tag::class, 'book_tag', 'book_id', 'tag_id')->withTimestamps();
