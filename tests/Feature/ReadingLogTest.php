@@ -84,4 +84,42 @@ class ReadingLogTest extends TestCase
             'current_page' => 50,
         ]);
     }
+
+    public function test_cannot_update_reading_progress_beyond_book_total_pages(): void
+    {
+        $book = Book::create([
+            'title' => 'O Pequeno Príncipe',
+            'author' => 'Antoine de Saint-Exupéry',
+            'pages' => 100,
+            'current_page' => 10,
+            'status' => 'reading',
+        ]);
+
+        $res = $this->patchJson("/api/v1/books/{$book->id}/progress", [
+            'current_page' => 150,
+        ]);
+
+        $res->assertStatus(422);
+        $res->assertJsonValidationErrors(['current_page']);
+        $this->assertEquals(10, $book->fresh()->current_page);
+    }
+
+    public function test_can_update_reading_progress_up_to_total_pages(): void
+    {
+        $book = Book::create([
+            'title' => 'O Pequeno Príncipe',
+            'author' => 'Antoine de Saint-Exupéry',
+            'pages' => 100,
+            'current_page' => 10,
+            'status' => 'reading',
+        ]);
+
+        $res = $this->patchJson("/api/v1/books/{$book->id}/progress", [
+            'current_page' => 100,
+        ]);
+
+        $res->assertStatus(200);
+        $this->assertEquals(100, $book->fresh()->current_page);
+        $this->assertEquals('read', $book->fresh()->status);
+    }
 }

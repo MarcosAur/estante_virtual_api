@@ -26,7 +26,17 @@ class BookStoreRequest extends FormRequest
             'cover' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:5120'],
             'synopsis' => ['nullable', 'string'],
             'status' => ['required', Rule::in(['want_to_read', 'reading', 'read'])],
-            'current_page' => ['nullable', 'integer', 'min:0'],
+            'current_page' => [
+                'nullable',
+                'integer',
+                'min:0',
+                function ($attribute, $value, $fail) {
+                    $pages = (int) $this->input('pages');
+                    if ($pages > 0 && $value > $pages) {
+                        $fail('A página atual não pode ser superior ao total de páginas do livro.');
+                    }
+                },
+            ],
             'started_at' => ['nullable', 'date'],
             'finished_at' => ['nullable', 'date'],
             'tag_ids' => ['nullable', 'array'],

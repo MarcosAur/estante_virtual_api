@@ -26,7 +26,18 @@ class BookUpdateRequest extends FormRequest
             'cover' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:5120'],
             'synopsis' => ['nullable', 'string'],
             'status' => ['sometimes', 'required', Rule::in(['want_to_read', 'reading', 'read'])],
-            'current_page' => ['nullable', 'integer', 'min:0'],
+            'current_page' => [
+                'nullable',
+                'integer',
+                'min:0',
+                function ($attribute, $value, $fail) {
+                    $book = $this->route('book');
+                    $pages = $this->filled('pages') ? (int) $this->input('pages') : ($book instanceof \App\Models\Book ? (int) $book->pages : 0);
+                    if ($pages > 0 && $value > $pages) {
+                        $fail('A página atual não pode ser superior ao total de páginas do livro.');
+                    }
+                },
+            ],
             'started_at' => ['nullable', 'date'],
             'finished_at' => ['nullable', 'date'],
             'tag_ids' => ['nullable', 'array'],

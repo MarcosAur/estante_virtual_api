@@ -132,6 +132,11 @@ class BookController extends Controller
     {
         $previousPage = (int) $book->current_page;
         $currentPage = (int) $request->current_page;
+
+        if ($book->pages > 0 && $currentPage > $book->pages) {
+            abort(422, 'A página atual não pode ser superior ao total de páginas do livro.');
+        }
+
         $status = $request->status ?: $book->status;
         $finishedAt = $request->finished_at ?: $book->finished_at;
 
