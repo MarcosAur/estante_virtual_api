@@ -16,7 +16,7 @@ class MovieReviewStoreRequest extends FormRequest
         return [
             'rating' => ['required', 'numeric', 'min:0.5', 'max:5.0'],
             'title' => ['nullable', 'string', 'max:255'],
-            'body' => ['required', 'string'],
+            'body' => ['nullable', 'string'],
             'has_spoiler' => ['nullable', 'boolean'],
         ];
     }

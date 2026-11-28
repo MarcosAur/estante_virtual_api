@@ -83,4 +83,46 @@ class MovieReviewApiTest extends TestCase
         $response->assertJsonCount(1, 'data');
         $response->assertJsonPath('data.0.movie.title', 'O Poderoso Chefão');
     }
+
+    public function test_can_rate_movie_without_review_body(): void
+    {
+        $response = $this->postJson("/api/v1/movies/{$this->movie->id}/review", [
+            'rating' => 4.0,
+        ]);
+
+        $response->assertSuccessful();
+        $this->assertEquals(4.0, (float) $response->json('data.rating'));
+        $this->assertNull($response->json('data.body'));
+        $this->assertNull($response->json('data.title'));
+        $this->assertDatabaseHas('movie_reviews', [
+            'movie_id' => $this->movie->id,
+            'rating' => 4.0,
+            'body' => null,
+        ]);
+    }
+
+    public function test_can_rate_movie_only_and_subsequently_add_review_text(): void
+    {
+        // Step 1: Initial rating without review text
+        $ratingResponse = $this->postJson("/api/v1/movies/{$this->movie->id}/review", [
+            'rating' => 3.5,
+        ]);
+        $ratingResponse->assertSuccessful();
+        $this->assertEquals(3.5, (float) $ratingResponse->json('data.rating'));
+        $this->assertNull($ratingResponse->json('data.body'));
+
+        // Step 2: Subsequently edit review to add body text and title
+        $editResponse = $this->putJson("/api/v1/movies/{$this->movie->id}/review", [
+            'rating' => 4.0,
+            'title' => 'Reavaliado com o tempo',
+            'body' => 'Após rever o filme, gostei ainda mais das nuances da direção.',
+            'has_spoiler' => false,
+        ]);
+
+        $editResponse->assertSuccessful();
+        $this->assertEquals(4.0, (float) $editResponse->json('data.rating'));
+        $this->assertEquals('Reavaliado com o tempo', $editResponse->json('data.title'));
+        $this->assertEquals('Após rever o filme, gostei ainda mais das nuances da direção.', $editResponse->json('data.body'));
+        $this->assertDatabaseCount('movie_reviews', 1);
+    }
 }
