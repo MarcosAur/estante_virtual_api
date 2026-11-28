@@ -15,7 +15,7 @@ class MovieReviewController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $perPage = min(100, max(1, (int) $request->query('per_page', 20)));
+        $perPage = min(100, max(1, (int) $request->query('per_page', 10)));
         $reviews = MovieReview::with('movie')->latest()->paginate($perPage);
 
         return MovieReviewResource::collection($reviews);

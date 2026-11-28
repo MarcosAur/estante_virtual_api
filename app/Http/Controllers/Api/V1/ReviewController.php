@@ -15,7 +15,7 @@ class ReviewController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $perPage = min(100, max(1, (int) $request->query('per_page', 20)));
+        $perPage = min(100, max(1, (int) $request->query('per_page', 10)));
         $reviews = Review::with('book')->latest()->paginate($perPage);
 
         return ReviewResource::collection($reviews);

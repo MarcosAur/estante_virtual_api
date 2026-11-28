@@ -17,7 +17,11 @@ class BookController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = Book::with(['tags', 'review']);
+        $query = Book::select([
+            'id', 'user_id', 'title', 'author', 'isbn', 'publisher', 'year',
+            'pages', 'cover_path', 'status', 'current_page', 'started_at',
+            'finished_at', 'created_at', 'updated_at'
+        ])->with(['tags:id,name,color', 'review:id,book_id,rating,title,has_spoiler']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->query('status'));
@@ -71,7 +75,7 @@ class BookController extends Controller
                 break;
         }
 
-        $perPage = min(100, max(1, (int) $request->query('per_page', 24)));
+        $perPage = min(100, max(1, (int) $request->query('per_page', 10)));
         $books = $query->paginate($perPage);
 
         return BookResource::collection($books);
@@ -142,12 +146,12 @@ class BookController extends Controller
 
         if ($book->pages > 0 && $currentPage >= $book->pages) {
             $status = 'read';
-            if (!$finishedAt) {
+            if (! $finishedAt) {
                 $finishedAt = now()->toDateString();
             }
         }
 
-        if ($status === 'reading' && !$book->started_at) {
+        if ($status === 'reading' && ! $book->started_at) {
             $book->started_at = now()->toDateString();
         }
 
@@ -200,10 +204,22 @@ class BookController extends Controller
 
     public function getCover(Book $book)
     {
-        if (!$book->cover_path || !Storage::disk('local')->exists($book->cover_path)) {
+        if (! $book->cover_path) {
             abort(404, 'Capa não encontrada.');
         }
 
-        return Storage::disk('local')->response($book->cover_path);
+        if (str_starts_with($book->cover_path, 'http://') || str_starts_with($book->cover_path, 'https://')) {
+            return redirect()->away($book->cover_path);
+        }
+
+        if (Storage::disk('local')->exists($book->cover_path)) {
+            return Storage::disk('local')->response($book->cover_path);
+        }
+
+        if (Storage::disk('s3')->exists($book->cover_path)) {
+            return Storage::disk('s3')->response($book->cover_path);
+        }
+
+        abort(404, 'Capa não encontrada.');
     }
 }

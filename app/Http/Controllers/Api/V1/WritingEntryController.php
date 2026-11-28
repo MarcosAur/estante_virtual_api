@@ -52,7 +52,7 @@ class WritingEntryController extends Controller
         $query->orderBy('entry_date', $sortDirection)
             ->orderBy('created_at', $sortDirection);
 
-        $perPage = (int) $request->query('per_page', 15);
+        $perPage = min(100, max(1, (int) $request->query('per_page', 10)));
 
         return WritingEntryResource::collection($query->paginate($perPage));
     }

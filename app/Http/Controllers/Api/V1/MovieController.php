@@ -19,7 +19,11 @@ class MovieController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = Movie::with(['tags', 'review']);
+        $query = Movie::select([
+            'id', 'user_id', 'title', 'director', 'year', 'runtime_minutes',
+            'genre', 'poster_path', 'tmdb_id', 'status', 'watched_at',
+            'created_at', 'updated_at'
+        ])->with(['tags:id,name,color', 'review:id,movie_id,rating,title,has_spoiler']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->query('status'));
@@ -73,7 +77,7 @@ class MovieController extends Controller
                 break;
         }
 
-        $perPage = min(100, max(1, (int) $request->query('per_page', 24)));
+        $perPage = min(100, max(1, (int) $request->query('per_page', 10)));
         $movies = $query->paginate($perPage);
 
         return MovieResource::collection($movies);
@@ -149,7 +153,7 @@ class MovieController extends Controller
         $status = $request->status;
         $watchedAt = $request->watched_at ?: $movie->watched_at;
 
-        if ($status === 'watched' && !$watchedAt) {
+        if ($status === 'watched' && ! $watchedAt) {
             $watchedAt = now()->toDateString();
         }
 
@@ -195,17 +199,29 @@ class MovieController extends Controller
 
     public function getPoster(Movie $movie)
     {
-        if (!$movie->poster_path || !Storage::disk('local')->exists($movie->poster_path)) {
+        if (! $movie->poster_path) {
             abort(404, 'Pôster não encontrado.');
         }
 
-        return Storage::disk('local')->response($movie->poster_path);
+        if (str_starts_with($movie->poster_path, 'http://') || str_starts_with($movie->poster_path, 'https://')) {
+            return redirect()->away($movie->poster_path);
+        }
+
+        if (Storage::disk('local')->exists($movie->poster_path)) {
+            return Storage::disk('local')->response($movie->poster_path);
+        }
+
+        if (Storage::disk('s3')->exists($movie->poster_path)) {
+            return Storage::disk('s3')->response($movie->poster_path);
+        }
+
+        abort(404, 'Pôster não encontrado.');
     }
 
     private function downloadAndSavePoster(Movie $movie, string $url): void
     {
         try {
-            if (!str_starts_with($url, 'http://') && !str_starts_with($url, 'https://')) {
+            if (! str_starts_with($url, 'http://') && ! str_starts_with($url, 'https://')) {
                 return;
             }
 
@@ -215,7 +231,7 @@ class MovieController extends Controller
                     Storage::disk('local')->delete($movie->poster_path);
                 }
 
-                $filename = 'poster_' . Str::random(20) . '.jpg';
+                $filename = 'poster_'.Str::random(20).'.jpg';
                 $path = "private/posters/{$movie->user_id}/{$filename}";
                 Storage::disk('local')->put($path, $response->body());
                 $movie->update(['poster_path' => $path]);

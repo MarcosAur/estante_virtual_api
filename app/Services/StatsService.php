@@ -15,11 +15,12 @@ class StatsService
         $userId = Auth::id();
         $targetYear = $year ?: (int) date('Y');
 
-        // Defense-in-depth: models have BelongsToUser global scope, and we can also query cleanly
-        $allBooks = Book::all();
-        $allReviews = Review::all();
-        $allMovies = Movie::all();
-        $allMovieReviews = MovieReview::all();
+        // Defense-in-depth: models have BelongsToUser global scope.
+        // Optimized selects to reduce Supabase network transfer and query latency.
+        $allBooks = Book::select(['id', 'status', 'pages', 'finished_at', 'updated_at'])->get();
+        $allReviews = Review::select(['id', 'rating'])->get();
+        $allMovies = Movie::select(['id', 'status', 'watched_at', 'updated_at'])->get();
+        $allMovieReviews = MovieReview::select(['id', 'rating'])->get();
 
         // Books stats
         $booksReadThisYear = $allBooks->filter(function ($book) use ($targetYear) {

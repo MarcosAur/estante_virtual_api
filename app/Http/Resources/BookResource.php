@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 class BookResource extends JsonResource
 {
@@ -20,7 +21,13 @@ class BookResource extends JsonResource
             'year' => $this->year,
             'pages' => $this->pages,
             'cover_path' => $this->cover_path,
-            'cover_url' => $this->cover_path ? "/api/v1/books/{$this->id}/cover?v=" . $this->updated_at?->timestamp : null,
+            'cover_url' => $this->cover_path
+                ? (filter_var($this->cover_path, FILTER_VALIDATE_URL) || str_starts_with($this->cover_path, 'http')
+                    ? $this->cover_path
+                    : (config('filesystems.default') === 's3'
+                        ? Storage::disk('s3')->url($this->cover_path)
+                        : "/api/v1/books/{$this->id}/cover?v=".$this->updated_at?->timestamp))
+                : null,
             'synopsis' => $this->synopsis,
             'status' => $this->status,
             'current_page' => $this->current_page,
