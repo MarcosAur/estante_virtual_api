@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Contracts\TemporaryUrlGeneratorInterface;
+use App\Helpers\S3TemporaryUrlHelper;
 use App\Models\Book;
 use App\Models\Movie;
+use App\Services\MediaUrlService;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
@@ -14,7 +17,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(TemporaryUrlGeneratorInterface::class, function (): S3TemporaryUrlHelper {
+            return new S3TemporaryUrlHelper('s3');
+        });
+
+        $this->app->singleton(MediaUrlService::class);
     }
 
     /**

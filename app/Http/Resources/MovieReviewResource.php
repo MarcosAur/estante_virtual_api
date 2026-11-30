@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\MediaUrlService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,6 +25,10 @@ class MovieReviewResource extends JsonResource
                     'title' => $this->movie->title,
                     'director' => $this->movie->director,
                     'poster_path' => $this->movie->poster_path,
+                    'poster_url' => app(MediaUrlService::class)->resolveDisplayUrl(
+                        $this->movie->poster_path,
+                        "/api/v1/movies/{$this->movie->id}/poster?v=".$this->movie->updated_at?->timestamp
+                    ),
                 ];
             }),
         ];

@@ -8,6 +8,7 @@ use App\Http\Requests\BookStoreRequest;
 use App\Http\Requests\BookUpdateRequest;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
+use App\Services\MediaUrlService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -202,24 +203,8 @@ class BookController extends Controller
         return new BookResource($book->fresh(['tags', 'review']));
     }
 
-    public function getCover(Book $book)
+    public function getCover(Book $book, MediaUrlService $mediaUrlService)
     {
-        if (! $book->cover_path) {
-            abort(404, 'Capa não encontrada.');
-        }
-
-        if (str_starts_with($book->cover_path, 'http://') || str_starts_with($book->cover_path, 'https://')) {
-            return redirect()->away($book->cover_path);
-        }
-
-        if (Storage::disk('local')->exists($book->cover_path)) {
-            return Storage::disk('local')->response($book->cover_path);
-        }
-
-        if (Storage::disk('s3')->exists($book->cover_path)) {
-            return Storage::disk('s3')->response($book->cover_path);
-        }
-
-        abort(404, 'Capa não encontrada.');
+        return $mediaUrlService->resolveImageResponse($book->cover_path, 'Capa não encontrada.');
     }
 }

@@ -8,6 +8,7 @@ use App\Http\Requests\MovieStoreRequest;
 use App\Http\Requests\MovieUpdateRequest;
 use App\Http\Resources\MovieResource;
 use App\Models\Movie;
+use App\Services\MediaUrlService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -197,25 +198,9 @@ class MovieController extends Controller
         return new MovieResource($movie->fresh(['tags', 'review']));
     }
 
-    public function getPoster(Movie $movie)
+    public function getPoster(Movie $movie, MediaUrlService $mediaUrlService)
     {
-        if (! $movie->poster_path) {
-            abort(404, 'Pôster não encontrado.');
-        }
-
-        if (str_starts_with($movie->poster_path, 'http://') || str_starts_with($movie->poster_path, 'https://')) {
-            return redirect()->away($movie->poster_path);
-        }
-
-        if (Storage::disk('local')->exists($movie->poster_path)) {
-            return Storage::disk('local')->response($movie->poster_path);
-        }
-
-        if (Storage::disk('s3')->exists($movie->poster_path)) {
-            return Storage::disk('s3')->response($movie->poster_path);
-        }
-
-        abort(404, 'Pôster não encontrado.');
+        return $mediaUrlService->resolveImageResponse($movie->poster_path, 'Pôster não encontrado.');
     }
 
     private function downloadAndSavePoster(Movie $movie, string $url): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\MediaUrlService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,6 +25,10 @@ class ReviewResource extends JsonResource
                     'title' => $this->book->title,
                     'author' => $this->book->author,
                     'cover_path' => $this->book->cover_path,
+                    'cover_url' => app(MediaUrlService::class)->resolveDisplayUrl(
+                        $this->book->cover_path,
+                        "/api/v1/books/{$this->book->id}/cover?v=".$this->book->updated_at?->timestamp
+                    ),
                 ];
             }),
         ];
