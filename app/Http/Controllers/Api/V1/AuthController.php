@@ -7,11 +7,11 @@ use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\MediaStorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
@@ -128,13 +128,12 @@ class AuthController extends Controller
         ]);
     }
 
-    public function deleteAccount(Request $request): JsonResponse
+    public function deleteAccount(Request $request, MediaStorageService $mediaStorage): JsonResponse
     {
         $user = $request->user();
 
         // Delete user private files
-        Storage::disk('local')->deleteDirectory("private/covers/{$user->id}");
-        Storage::disk('local')->deleteDirectory("private/posters/{$user->id}");
+        $mediaStorage->deleteUserMedia($user->id);
 
         // Delete user (cascade on delete removes books, reviews, tags, movies, movie reviews)
         $user->tokens()->delete();

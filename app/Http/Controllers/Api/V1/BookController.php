@@ -8,14 +8,17 @@ use App\Http\Requests\BookStoreRequest;
 use App\Http\Requests\BookUpdateRequest;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
+use App\Services\MediaStorageService;
 use App\Services\MediaUrlService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\Storage;
 
 class BookController extends Controller
 {
+    public function __construct(
+        private readonly MediaStorageService $mediaStorage,
+    ) {}
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = Book::select([
@@ -88,7 +91,7 @@ class BookController extends Controller
         $book = Book::create($data);
 
         if ($request->hasFile('cover')) {
-            $path = $request->file('cover')->store("private/covers/{$book->user_id}", 'local');
+            $path = $this->mediaStorage->storeUploadedFile($request->file('cover'), 'covers', $book->user_id);
             $book->update(['cover_path' => $path]);
         }
 
@@ -112,11 +115,13 @@ class BookController extends Controller
         $book->update($data);
 
         if ($request->hasFile('cover')) {
-            if ($book->cover_path && Storage::disk('local')->exists($book->cover_path)) {
-                Storage::disk('local')->delete($book->cover_path);
-            }
-            $path = $request->file('cover')->store("private/covers/{$book->user_id}", 'local');
+            $oldPath = $book->cover_path;
+            $path = $this->mediaStorage->storeUploadedFile($request->file('cover'), 'covers', $book->user_id);
             $book->update(['cover_path' => $path]);
+
+            if ($oldPath && $oldPath !== $path) {
+                $this->mediaStorage->delete($oldPath);
+            }
         }
 
         if ($request->has('tag_ids')) {
@@ -182,21 +187,20 @@ class BookController extends Controller
             'cover' => ['required', 'image', 'mimes:png,jpg,jpeg', 'max:5120'],
         ]);
 
-        if ($book->cover_path && Storage::disk('local')->exists($book->cover_path)) {
-            Storage::disk('local')->delete($book->cover_path);
-        }
-
-        $path = $request->file('cover')->store("private/covers/{$book->user_id}", 'local');
+        $oldPath = $book->cover_path;
+        $path = $this->mediaStorage->storeUploadedFile($request->file('cover'), 'covers', $book->user_id);
         $book->update(['cover_path' => $path]);
+
+        if ($oldPath && $oldPath !== $path) {
+            $this->mediaStorage->delete($oldPath);
+        }
 
         return new BookResource($book->fresh(['tags', 'review']));
     }
 
     public function deleteCover(Book $book): BookResource
     {
-        if ($book->cover_path && Storage::disk('local')->exists($book->cover_path)) {
-            Storage::disk('local')->delete($book->cover_path);
-        }
+        $this->mediaStorage->delete($book->cover_path);
 
         $book->update(['cover_path' => null]);
 

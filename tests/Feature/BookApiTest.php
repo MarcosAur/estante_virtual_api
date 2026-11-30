@@ -103,6 +103,7 @@ class BookApiTest extends TestCase
     public function test_can_create_book_with_cover_photo(): void
     {
         Storage::fake('local');
+        Storage::fake('s3');
         $file = UploadedFile::fake()->image('capa.png', 400, 600)->size(4000); // 4MB PNG
 
         $response = $this->postJson('/api/v1/books', [
@@ -116,12 +117,14 @@ class BookApiTest extends TestCase
         $this->assertNotNull($response->json('data.cover_url'));
         $coverPath = $response->json('data.cover_path');
         $this->assertNotNull($coverPath);
-        Storage::disk('local')->assertExists($coverPath);
+        $this->assertStringStartsWith("covers/{$this->user->id}/", $coverPath);
+        Storage::disk('s3')->assertExists($coverPath);
+        Storage::disk('local')->assertMissing($coverPath);
     }
 
     public function test_cannot_upload_cover_larger_than_5mb(): void
     {
-        Storage::fake('local');
+        Storage::fake('s3');
         $largeFile = UploadedFile::fake()->image('capa_grande.jpg')->size(5200); // 5.2MB (> 5MB)
 
         $response = $this->postJson('/api/v1/books', [
@@ -137,7 +140,7 @@ class BookApiTest extends TestCase
 
     public function test_cannot_upload_invalid_file_format(): void
     {
-        Storage::fake('local');
+        Storage::fake('s3');
         $txtFile = UploadedFile::fake()->create('documento.pdf', 100, 'application/pdf');
 
         $response = $this->postJson('/api/v1/books', [
@@ -154,6 +157,7 @@ class BookApiTest extends TestCase
     public function test_can_delete_book_cover(): void
     {
         Storage::fake('local');
+        Storage::fake('s3');
         $book = Book::create([
             'title' => 'Livro com Foto',
             'author' => 'Autor',
@@ -165,7 +169,9 @@ class BookApiTest extends TestCase
             ->assertStatus(200);
 
         $book->refresh();
-        $this->assertNotNull($book->cover_path);
+        $coverPath = $book->cover_path;
+        $this->assertNotNull($coverPath);
+        Storage::disk('s3')->assertExists($coverPath);
 
         $response = $this->deleteJson("/api/v1/books/{$book->id}/cover");
         $response->assertStatus(200);
@@ -173,6 +179,54 @@ class BookApiTest extends TestCase
 
         $book->refresh();
         $this->assertNull($book->cover_path);
+        Storage::disk('s3')->assertMissing($coverPath);
+    }
+
+    public function test_can_replace_legacy_local_cover_with_s3_cover(): void
+    {
+        Storage::fake('local');
+        Storage::fake('s3');
+
+        $legacyPath = "private/covers/{$this->user->id}/antiga.jpg";
+        Storage::disk('local')->put($legacyPath, 'legacy-image');
+
+        $book = Book::create([
+            'title' => 'Livro Legado',
+            'author' => 'Autor',
+            'cover_path' => $legacyPath,
+            'status' => 'reading',
+        ]);
+
+        $newFile = UploadedFile::fake()->image('nova.jpg');
+        $response = $this->postJson("/api/v1/books/{$book->id}/cover", ['cover' => $newFile]);
+        $response->assertStatus(200);
+
+        $book->refresh();
+        $this->assertStringStartsWith("covers/{$this->user->id}/", $book->cover_path);
+        Storage::disk('s3')->assertExists($book->cover_path);
+        Storage::disk('local')->assertMissing($legacyPath);
+    }
+
+    public function test_can_store_book_cover_on_local_disk_when_configured(): void
+    {
+        config(['filesystems.default' => 'local']);
+        Storage::fake('local');
+        Storage::fake('s3');
+
+        $file = UploadedFile::fake()->image('capa_local.png');
+
+        $response = $this->postJson('/api/v1/books', [
+            'title' => 'Livro Local',
+            'author' => 'Autor',
+            'status' => 'want_to_read',
+            'cover' => $file,
+        ]);
+
+        $response->assertStatus(201);
+        $coverPath = $response->json('data.cover_path');
+        $this->assertStringStartsWith("private/covers/{$this->user->id}/", $coverPath);
+        Storage::disk('local')->assertExists($coverPath);
+        Storage::disk('s3')->assertMissing($coverPath);
     }
 
     public function test_reading_goals_routes_are_not_found(): void

@@ -6,6 +6,7 @@ use App\Contracts\TemporaryUrlGeneratorInterface;
 use App\Helpers\S3TemporaryUrlHelper;
 use App\Models\Book;
 use App\Models\Movie;
+use App\Services\MediaStorageService;
 use App\Services\MediaUrlService;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
@@ -21,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
             return new S3TemporaryUrlHelper('s3');
         });
 
+        $this->app->singleton(MediaStorageService::class);
         $this->app->singleton(MediaUrlService::class);
     }
 

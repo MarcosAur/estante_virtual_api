@@ -7,6 +7,7 @@ use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -118,6 +119,7 @@ class MovieApiTest extends TestCase
     public function test_can_create_movie_with_poster_photo(): void
     {
         Storage::fake('local');
+        Storage::fake('s3');
 
         $file = UploadedFile::fake()->image('poster.jpg', 600, 900);
 
@@ -133,12 +135,14 @@ class MovieApiTest extends TestCase
 
         $movie = Movie::first();
         $this->assertNotNull($movie->poster_path);
-        Storage::disk('local')->assertExists($movie->poster_path);
+        $this->assertStringStartsWith("posters/{$this->user->id}/", $movie->poster_path);
+        Storage::disk('s3')->assertExists($movie->poster_path);
+        Storage::disk('local')->assertMissing($movie->poster_path);
     }
 
     public function test_cannot_upload_poster_larger_than_5mb(): void
     {
-        Storage::fake('local');
+        Storage::fake('s3');
         $movie = Movie::create([
             'title' => 'Filme Pesado',
             'status' => 'want_to_watch',
@@ -159,7 +163,7 @@ class MovieApiTest extends TestCase
 
     public function test_cannot_create_movie_with_poster_larger_than_5mb(): void
     {
-        Storage::fake('local');
+        Storage::fake('s3');
 
         $file = UploadedFile::fake()->create('poster_grande.jpg', 6000, 'image/jpeg');
 
@@ -178,7 +182,7 @@ class MovieApiTest extends TestCase
 
     public function test_cannot_update_movie_with_poster_larger_than_5mb(): void
     {
-        Storage::fake('local');
+        Storage::fake('s3');
         $movie = Movie::create([
             'title' => 'Filme Existente',
             'status' => 'want_to_watch',
@@ -200,7 +204,7 @@ class MovieApiTest extends TestCase
 
     public function test_cannot_upload_invalid_poster_format(): void
     {
-        Storage::fake('local');
+        Storage::fake('s3');
         $movie = Movie::create([
             'title' => 'Filme PDF',
             'status' => 'want_to_watch',
@@ -219,6 +223,7 @@ class MovieApiTest extends TestCase
     public function test_can_delete_movie_poster(): void
     {
         Storage::fake('local');
+        Storage::fake('s3');
         $movie = Movie::create([
             'title' => 'Filme com Poster',
             'status' => 'watching',
@@ -229,7 +234,9 @@ class MovieApiTest extends TestCase
             ->assertStatus(200);
 
         $movie->refresh();
-        $this->assertNotNull($movie->poster_path);
+        $posterPath = $movie->poster_path;
+        $this->assertNotNull($posterPath);
+        Storage::disk('s3')->assertExists($posterPath);
 
         $response = $this->deleteJson("/api/v1/movies/{$movie->id}/poster");
         $response->assertStatus(200);
@@ -237,5 +244,77 @@ class MovieApiTest extends TestCase
 
         $movie->refresh();
         $this->assertNull($movie->poster_path);
+        Storage::disk('s3')->assertMissing($posterPath);
+    }
+
+    public function test_can_download_external_poster_url_directly_to_s3(): void
+    {
+        Storage::fake('local');
+        Storage::fake('s3');
+        Http::fake([
+            'https://image.tmdb.org/*' => Http::response('fake-jpeg-bytes', 200),
+        ]);
+
+        $response = $this->postJson('/api/v1/movies', [
+            'title' => 'A Chegada',
+            'director' => 'Denis Villeneuve',
+            'status' => 'watched',
+            'poster_url' => 'https://image.tmdb.org/t/p/w500/arrival.jpg',
+        ]);
+
+        $response->assertStatus(201);
+        $movie = Movie::first();
+        $this->assertNotNull($movie->poster_path);
+        $this->assertStringStartsWith("posters/{$this->user->id}/", $movie->poster_path);
+        Storage::disk('s3')->assertExists($movie->poster_path);
+        Storage::disk('local')->assertMissing($movie->poster_path);
+    }
+
+    public function test_can_replace_legacy_local_poster_with_s3_poster(): void
+    {
+        Storage::fake('local');
+        Storage::fake('s3');
+
+        $legacyPath = "private/posters/{$this->user->id}/antigo.jpg";
+        Storage::disk('local')->put($legacyPath, 'legacy-poster');
+
+        $movie = Movie::create([
+            'title' => 'Filme Legado',
+            'poster_path' => $legacyPath,
+            'status' => 'want_to_watch',
+        ]);
+
+        $newFile = UploadedFile::fake()->image('novo.jpg');
+        $response = $this->postJson("/api/v1/movies/{$movie->id}", [
+            '_method' => 'PUT',
+            'poster' => $newFile,
+        ]);
+        $response->assertStatus(200);
+
+        $movie->refresh();
+        $this->assertStringStartsWith("posters/{$this->user->id}/", $movie->poster_path);
+        Storage::disk('s3')->assertExists($movie->poster_path);
+        Storage::disk('local')->assertMissing($legacyPath);
+    }
+
+    public function test_can_store_movie_poster_on_local_disk_when_configured(): void
+    {
+        config(['filesystems.default' => 'local']);
+        Storage::fake('local');
+        Storage::fake('s3');
+
+        $file = UploadedFile::fake()->image('poster_local.jpg');
+
+        $response = $this->postJson('/api/v1/movies', [
+            'title' => 'Filme Local',
+            'status' => 'want_to_watch',
+            'poster' => $file,
+        ]);
+
+        $response->assertStatus(201);
+        $posterPath = $response->json('data.poster_path');
+        $this->assertStringStartsWith("private/posters/{$this->user->id}/", $posterPath);
+        Storage::disk('local')->assertExists($posterPath);
+        Storage::disk('s3')->assertMissing($posterPath);
     }
 }

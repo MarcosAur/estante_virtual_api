@@ -120,6 +120,7 @@ class DataIsolationTest extends TestCase
     public function test_user_b_cannot_access_user_a_cover(): void
     {
         Storage::fake('local');
+        Storage::fake('s3');
 
         Sanctum::actingAs($this->userA);
         $file = UploadedFile::fake()->image('capa.jpg');
@@ -280,6 +281,7 @@ class DataIsolationTest extends TestCase
     public function test_user_b_cannot_access_user_a_movie_poster(): void
     {
         Storage::fake('local');
+        Storage::fake('s3');
 
         Sanctum::actingAs($this->userA);
         $file = UploadedFile::fake()->image('poster.jpg');

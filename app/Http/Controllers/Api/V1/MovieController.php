@@ -8,16 +8,19 @@ use App\Http\Requests\MovieStoreRequest;
 use App\Http\Requests\MovieUpdateRequest;
 use App\Http\Resources\MovieResource;
 use App\Models\Movie;
+use App\Services\MediaStorageService;
 use App\Services\MediaUrlService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class MovieController extends Controller
 {
+    public function __construct(
+        private readonly MediaStorageService $mediaStorage,
+    ) {}
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = Movie::select([
@@ -95,7 +98,7 @@ class MovieController extends Controller
         $movie = Movie::create($data);
 
         if ($request->hasFile('poster')) {
-            $path = $request->file('poster')->store("private/posters/{$movie->user_id}", 'local');
+            $path = $this->mediaStorage->storeUploadedFile($request->file('poster'), 'posters', $movie->user_id);
             $movie->update(['poster_path' => $path]);
         } elseif ($request->filled('poster_url')) {
             $this->downloadAndSavePoster($movie, $request->input('poster_url'));
@@ -126,11 +129,13 @@ class MovieController extends Controller
         $movie->update($data);
 
         if ($request->hasFile('poster')) {
-            if ($movie->poster_path && Storage::disk('local')->exists($movie->poster_path)) {
-                Storage::disk('local')->delete($movie->poster_path);
-            }
-            $path = $request->file('poster')->store("private/posters/{$movie->user_id}", 'local');
+            $oldPath = $movie->poster_path;
+            $path = $this->mediaStorage->storeUploadedFile($request->file('poster'), 'posters', $movie->user_id);
             $movie->update(['poster_path' => $path]);
+
+            if ($oldPath && $oldPath !== $path) {
+                $this->mediaStorage->delete($oldPath);
+            }
         } elseif ($request->filled('poster_url')) {
             $this->downloadAndSavePoster($movie, $request->input('poster_url'));
         }
@@ -177,21 +182,20 @@ class MovieController extends Controller
             'poster.mimes' => 'O pôster deve estar nos formatos PNG, JPG ou JPEG.',
         ]);
 
-        if ($movie->poster_path && Storage::disk('local')->exists($movie->poster_path)) {
-            Storage::disk('local')->delete($movie->poster_path);
-        }
-
-        $path = $request->file('poster')->store("private/posters/{$movie->user_id}", 'local');
+        $oldPath = $movie->poster_path;
+        $path = $this->mediaStorage->storeUploadedFile($request->file('poster'), 'posters', $movie->user_id);
         $movie->update(['poster_path' => $path]);
+
+        if ($oldPath && $oldPath !== $path) {
+            $this->mediaStorage->delete($oldPath);
+        }
 
         return new MovieResource($movie->fresh(['tags', 'review']));
     }
 
     public function deletePoster(Movie $movie): MovieResource
     {
-        if ($movie->poster_path && Storage::disk('local')->exists($movie->poster_path)) {
-            Storage::disk('local')->delete($movie->poster_path);
-        }
+        $this->mediaStorage->delete($movie->poster_path);
 
         $movie->update(['poster_path' => null]);
 
@@ -212,14 +216,14 @@ class MovieController extends Controller
 
             $response = Http::timeout(5)->get($url);
             if ($response->successful()) {
-                if ($movie->poster_path && Storage::disk('local')->exists($movie->poster_path)) {
-                    Storage::disk('local')->delete($movie->poster_path);
-                }
-
+                $oldPath = $movie->poster_path;
                 $filename = 'poster_'.Str::random(20).'.jpg';
-                $path = "private/posters/{$movie->user_id}/{$filename}";
-                Storage::disk('local')->put($path, $response->body());
+                $path = $this->mediaStorage->storeContents($response->body(), 'posters', $movie->user_id, $filename);
                 $movie->update(['poster_path' => $path]);
+
+                if ($oldPath && $oldPath !== $path) {
+                    $this->mediaStorage->delete($oldPath);
+                }
             }
         } catch (\Throwable) {
             // Ignore download failure on poster external
