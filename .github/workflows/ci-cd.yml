@@ -1,0 +1,98 @@
+name: API CI/CD
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 'api-ci-cd-${{ github.ref }}'
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Tests (CI)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, openssl, curl, xml, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v5
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare test environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Run test suite
+        run: php artisan test
+
+  deploy:
+    name: Deploy to Instance (CD)
+    needs: ci
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: self-hosted
+    environment: production
+    steps:
+      - name: Pull, Composer Install & Migrate on Instance
+        env:
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/apps/estante_virtual_api' }}
+          PHP_FPM_SERVICE: ${{ vars.PHP_FPM_SERVICE || 'php8.3-fpm' }}
+          HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL }}
+        run: |
+          set -euo pipefail
+
+          cd "$DEPLOY_PATH"
+
+          cleanup() {
+            php artisan up || true
+          }
+          trap cleanup EXIT
+
+          git fetch origin master
+          git checkout master
+          git pull --ff-only origin master
+
+          php artisan down --retry=60 || true
+
+          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+
+          php artisan migrate --force
+
+          php artisan optimize:clear
+          php artisan optimize
+
+          php artisan up
+          trap - EXIT
+
+          sudo -n systemctl reload "$PHP_FPM_SERVICE"
+
+          if [ -n "${HEALTHCHECK_URL:-}" ]; then
+            curl -fsS --retry 3 --retry-delay 2 "$HEALTHCHECK_URL" >/dev/null
+          fi
