@@ -6,6 +6,8 @@ use App\Models\Book;
 use App\Models\Movie;
 use App\Models\MovieReview;
 use App\Models\Review;
+use App\Models\Season;
+use App\Models\Series;
 use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,6 +24,8 @@ class DataIsolationTest extends TestCase
     private User $userB;
     private Book $bookA;
     private Movie $movieA;
+    private Series $seriesA;
+    private Season $seasonA;
 
     protected function setUp(): void
     {
@@ -53,6 +57,20 @@ class DataIsolationTest extends TestCase
             'status' => 'watched',
             'year' => 2023,
             'watched_at' => now()->toDateString(),
+        ]);
+
+        $this->seriesA = Series::create([
+            'title' => 'Serie Secreta do Usuario A',
+            'director' => 'Diretor Serie A',
+            'status' => 'watching',
+        ]);
+
+        $this->seasonA = $this->seriesA->seasons()->create([
+            'season_number' => 1,
+            'episodes_count' => 10,
+            'release_year' => 2024,
+            'current_episode' => 2,
+            'status' => 'watching',
         ]);
     }
 
@@ -371,6 +389,53 @@ class DataIsolationTest extends TestCase
                 'movies_watched_this_year' => 0,
                 'movies_average_rating' => 0,
                 'movies_reviews_count' => 0,
+            ],
+        ]);
+    }
+
+    public function test_user_b_cannot_access_or_modify_user_a_series_seasons_progress_or_reviews(): void
+    {
+        Sanctum::actingAs($this->userA);
+        $this->postJson("/api/v1/series/{$this->seriesA->id}/review", [
+            'rating' => 4.5,
+            'body' => 'Resenha privada da série.',
+        ])->assertSuccessful();
+
+        $this->postJson("/api/v1/series/{$this->seriesA->id}/seasons/{$this->seasonA->id}/review", [
+            'rating' => 5.0,
+            'body' => 'Resenha privada da temporada.',
+        ])->assertSuccessful();
+
+        Sanctum::actingAs($this->userB);
+
+        // Series endpoints
+        $this->getJson('/api/v1/series')->assertStatus(200)->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/series/{$this->seriesA->id}")->assertStatus(404);
+        $this->putJson("/api/v1/series/{$this->seriesA->id}", ['title' => 'Hack'])->assertStatus(404);
+        $this->deleteJson("/api/v1/series/{$this->seriesA->id}")->assertStatus(404);
+
+        // Season & episode progress endpoints
+        $this->postJson("/api/v1/series/{$this->seriesA->id}/seasons", [
+            'season_number' => 2,
+            'episodes_count' => 8,
+        ])->assertStatus(404);
+        $this->patchJson("/api/v1/series/{$this->seriesA->id}/seasons/{$this->seasonA->id}/progress", [
+            'current_episode' => 5,
+        ])->assertStatus(404);
+
+        // Series & Season review endpoints
+        $this->getJson("/api/v1/series/{$this->seriesA->id}/review")->assertStatus(404);
+        $this->getJson("/api/v1/series/{$this->seriesA->id}/seasons/{$this->seasonA->id}/review")->assertStatus(404);
+        $this->getJson('/api/v1/series-reviews')->assertStatus(200)->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/season-reviews')->assertStatus(200)->assertJsonCount(0, 'data');
+
+        // Stats isolation
+        $this->getJson('/api/v1/stats')->assertStatus(200)->assertJson([
+            'data' => [
+                'total_series' => 0,
+                'series_watched_this_year' => 0,
+                'episodes_watched_this_year' => 0,
+                'series_reviews_count' => 0,
             ],
         ]);
     }

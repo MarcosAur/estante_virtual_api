@@ -5,6 +5,10 @@ use App\Http\Controllers\Api\V1\BookController;
 use App\Http\Controllers\Api\V1\MovieController;
 use App\Http\Controllers\Api\V1\MovieReviewController;
 use App\Http\Controllers\Api\V1\ReviewController;
+use App\Http\Controllers\Api\V1\SeasonController;
+use App\Http\Controllers\Api\V1\SeasonReviewController;
+use App\Http\Controllers\Api\V1\SeriesController;
+use App\Http\Controllers\Api\V1\SeriesReviewController;
 use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\SuggestionController;
 use App\Http\Controllers\Api\V1\TagController;
@@ -71,6 +75,38 @@ Route::prefix('v1')->group(function () {
 
         // Movie Reviews global listing
         Route::get('/movie-reviews', [MovieReviewController::class, 'index']);
+
+        // Series & Shelf
+        Route::get('/series', [SeriesController::class, 'index']);
+        Route::post('/series', [SeriesController::class, 'store']);
+        Route::get('/series/{series}', [SeriesController::class, 'show']);
+        Route::put('/series/{series}', [SeriesController::class, 'update']);
+        Route::delete('/series/{series}', [SeriesController::class, 'destroy']);
+
+        Route::patch('/series/{series}/status', [SeriesController::class, 'updateStatus']);
+        Route::post('/series/{series}/poster', [SeriesController::class, 'uploadPoster']);
+        Route::get('/series/{series}/poster', [SeriesController::class, 'getPoster']);
+        Route::delete('/series/{series}/poster', [SeriesController::class, 'deletePoster']);
+
+        // Seasons (1:N under Series) & Episode Progress
+        Route::post('/series/{series}/seasons', [SeasonController::class, 'store']);
+        Route::put('/series/{series}/seasons/{season}', [SeasonController::class, 'update']);
+        Route::delete('/series/{series}/seasons/{season}', [SeasonController::class, 'destroy']);
+        Route::patch('/series/{series}/seasons/{season}/progress', [SeasonController::class, 'updateProgress']);
+
+        // Reviews for specific Series
+        Route::get('/series/{series}/review', [SeriesReviewController::class, 'show']);
+        Route::post('/series/{series}/review', [SeriesReviewController::class, 'storeOrUpdate']);
+        Route::put('/series/{series}/review', [SeriesReviewController::class, 'storeOrUpdate']);
+        Route::delete('/series/{series}/review', [SeriesReviewController::class, 'destroy']);
+        Route::get('/series-reviews', [SeriesReviewController::class, 'index']);
+
+        // Reviews for specific Season
+        Route::get('/series/{series}/seasons/{season}/review', [SeasonReviewController::class, 'show']);
+        Route::post('/series/{series}/seasons/{season}/review', [SeasonReviewController::class, 'storeOrUpdate']);
+        Route::put('/series/{series}/seasons/{season}/review', [SeasonReviewController::class, 'storeOrUpdate']);
+        Route::delete('/series/{series}/seasons/{season}/review', [SeasonReviewController::class, 'destroy']);
+        Route::get('/season-reviews', [SeasonReviewController::class, 'index']);
 
         // Tags
         Route::get('/tags', [TagController::class, 'index']);

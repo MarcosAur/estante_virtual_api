@@ -6,6 +6,7 @@ use App\Contracts\TemporaryUrlGeneratorInterface;
 use App\Helpers\S3TemporaryUrlHelper;
 use App\Models\Book;
 use App\Models\Movie;
+use App\Models\Series;
 use App\Services\MediaStorageService;
 use App\Services\MediaUrlService;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
         Relation::morphMap([
             'book' => Book::class,
             'movie' => Movie::class,
+            'series' => Series::class,
             'user' => \App\Models\User::class,
         ]);
     }
