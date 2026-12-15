@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookController;
+use App\Http\Controllers\Api\V1\CommunityFeedController;
 use App\Http\Controllers\Api\V1\MovieController;
 use App\Http\Controllers\Api\V1\MovieReviewController;
 use App\Http\Controllers\Api\V1\ReviewController;
@@ -122,6 +123,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/suggestions/{id}/import', [SuggestionController::class, 'batchImport']);
         Route::post('/suggested-media/{id}/import', [SuggestionController::class, 'importItem']);
         Route::post('/suggested-media/{id}/reject', [SuggestionController::class, 'rejectItem']);
+
+        // Comunidade: posts públicos (escritas e resenhas) de todos os usuários
+        Route::get('/feed', [CommunityFeedController::class, 'index']);
 
         // Writings
         Route::get('/writings/summary', [WritingEntryController::class, 'summary']);

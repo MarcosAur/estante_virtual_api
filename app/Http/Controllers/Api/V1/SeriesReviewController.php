@@ -34,14 +34,21 @@ class SeriesReviewController extends Controller
 
     public function storeOrUpdate(SeriesReviewStoreRequest $request, Series $series): SeriesReviewResource
     {
+        $attributes = [
+            'rating' => $request->rating,
+            'title' => $request->title,
+            'body' => $request->body,
+            'has_spoiler' => $request->boolean('has_spoiler', false),
+        ];
+
+        // Só altera a visibilidade se o front enviar o campo (padrão: privado)
+        if ($request->has('is_public')) {
+            $attributes['is_public'] = $request->boolean('is_public');
+        }
+
         $review = SeriesReview::updateOrCreate(
             ['series_id' => $series->id],
-            [
-                'rating' => $request->rating,
-                'title' => $request->title,
-                'body' => $request->body,
-                'has_spoiler' => $request->boolean('has_spoiler', false),
-            ]
+            $attributes
         );
 
         return new SeriesReviewResource($review->load('series'));

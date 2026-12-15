@@ -18,6 +18,7 @@ class SeasonReviewStoreRequest extends FormRequest
             'title' => ['nullable', 'string', 'max:255'],
             'body' => ['nullable', 'string'],
             'has_spoiler' => ['nullable', 'boolean'],
+            'is_public' => ['sometimes', 'boolean'],
         ];
     }
 }

@@ -34,14 +34,21 @@ class ReviewController extends Controller
 
     public function storeOrUpdate(ReviewStoreRequest $request, Book $book): ReviewResource
     {
+        $attributes = [
+            'rating' => $request->rating,
+            'title' => $request->title,
+            'body' => $request->body,
+            'has_spoiler' => $request->boolean('has_spoiler', false),
+        ];
+
+        // Só altera a visibilidade se o front enviar o campo (padrão: privado)
+        if ($request->has('is_public')) {
+            $attributes['is_public'] = $request->boolean('is_public');
+        }
+
         $review = Review::updateOrCreate(
             ['book_id' => $book->id],
-            [
-                'rating' => $request->rating,
-                'title' => $request->title,
-                'body' => $request->body,
-                'has_spoiler' => $request->boolean('has_spoiler', false),
-            ]
+            $attributes
         );
 
         return new ReviewResource($review->load('book'));

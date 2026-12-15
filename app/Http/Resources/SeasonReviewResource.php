@@ -16,6 +16,8 @@ class SeasonReviewResource extends JsonResource
             'title' => $this->title,
             'body' => $this->body,
             'has_spoiler' => (bool) $this->has_spoiler,
+            'is_public' => (bool) $this->is_public,
+            'published_at' => $this->published_at?->toISOString(),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
             'season' => $this->whenLoaded('season', function () {

@@ -22,6 +22,7 @@ class WritingEntryUpdateRequest extends FormRequest
             'entry_date' => ['sometimes', 'required', 'date'],
             'source_label' => ['nullable', 'string', 'max:255'],
             'mood' => ['nullable', 'string', 'max:50'],
+            'is_public' => ['sometimes', 'boolean'],
             'tag_ids' => ['nullable', 'array'],
             'tag_ids.*' => [
                 'string',
