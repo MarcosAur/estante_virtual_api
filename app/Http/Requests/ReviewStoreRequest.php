@@ -18,6 +18,7 @@ class ReviewStoreRequest extends FormRequest
             'title' => ['nullable', 'string', 'max:255'],
             'body' => ['required', 'string'],
             'has_spoiler' => ['nullable', 'boolean'],
+            'is_public' => ['sometimes', 'boolean'],
         ];
     }
 }

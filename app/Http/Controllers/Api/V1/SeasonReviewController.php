@@ -39,14 +39,21 @@ class SeasonReviewController extends Controller
     {
         $this->ensureSeasonBelongsToSeries($series, $season);
 
+        $attributes = [
+            'rating' => $request->rating,
+            'title' => $request->title,
+            'body' => $request->body,
+            'has_spoiler' => $request->boolean('has_spoiler', false),
+        ];
+
+        // Só altera a visibilidade se o front enviar o campo (padrão: privado)
+        if ($request->has('is_public')) {
+            $attributes['is_public'] = $request->boolean('is_public');
+        }
+
         $review = SeasonReview::updateOrCreate(
             ['season_id' => $season->id],
-            [
-                'rating' => $request->rating,
-                'title' => $request->title,
-                'body' => $request->body,
-                'has_spoiler' => $request->boolean('has_spoiler', false),
-            ]
+            $attributes
         );
 
         return new SeasonReviewResource($review->load('season.series'));
